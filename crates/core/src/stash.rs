@@ -194,6 +194,11 @@ impl Stash {
 
     /// The same thing copied again moves up. Returns image files that fell out.
     pub fn push(&mut self, kind: StashKind, at: i64, picture: Option<Picture>) -> Vec<String> {
+        // Notification codes already have a timed offer in the shell. Never put
+        // their digits or sender into clipboard history, even if it is enabled.
+        if matches!(kind, StashKind::Code { .. }) {
+            return Vec::new();
+        }
         let mut new = match self.items.iter().position(|x| x.kind == kind) {
             Some(i) => self.items.remove(i),
             None => {
@@ -286,6 +291,16 @@ mod tests {
         StashKind::Image(format!("{n}.png"))
     }
     const SHOT: Picture = Picture { w: 8, h: 6, bytes: 900, shot: true };
+
+    #[test]
+    fn notification_codes_never_enter_history() {
+        let mut s = Stash::default();
+        s.push(text("keep me"), 1, None);
+        let before = serde_json::to_string(&s).unwrap();
+        let code = StashKind::Code { code: "123456".into(), from: "Example".into() };
+        assert!(s.push(code, 2, None).is_empty());
+        assert_eq!(serde_json::to_string(&s).unwrap(), before);
+    }
 
     #[test]
     fn moves_up_and_forgets() {
